@@ -42,3 +42,20 @@ dialog::backdrop { background: rgba(0,0,0,.5); }
 
 .pills.wrap { flex-wrap: wrap; border-radius: 22px; max-width: 100%; }
 #workText { max-width: 320px; }
+
+/* Finished: a slow pulsing glow that stays until you touch the page. Pulses, never flashes. */
+#glassWrap::after, body::after { content: ""; pointer-events: none; opacity: 0; }
+body.alerting #glassWrap::after {
+  content: ""; position: absolute; inset: -6px; border-radius: 50%;
+  box-shadow: 0 0 28px 8px var(--peach), 0 0 70px 24px var(--peach);
+  animation: glow 2.8s ease-in-out infinite;
+}
+body.alerting::after {
+  content: ""; position: fixed; inset: 0; z-index: 10;
+  box-shadow: inset 0 0 90px 20px var(--peach);
+  animation: glow 2.8s ease-in-out infinite;
+}
+@keyframes glow { 0%, 100% { opacity: .15; } 50% { opacity: .85; } }
+@media (prefers-reduced-motion: reduce) {
+  body.alerting #glassWrap::after, body.alerting::after { animation: none; opacity: .6; }
+}

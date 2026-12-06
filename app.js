@@ -25,6 +25,7 @@ let busy = false;    // avoids two writes racing at the end of a session
 const hold = { pressing: false, full: false, p: 0, eased: 0, t0: 0, clicks: 0, hint: "" };
 let interruptionKind = "head";
 let audio = null;
+let lastGlowFor = 0;
 
 // ---------- Boot and sign-in ----------
 
@@ -353,11 +354,13 @@ async function tick() {
           if (cur.mode === "SESSION") doc.sessionsInSet = (doc.sessionsInSet || 0) + 1;
           cur.counted = false; // the phone counts it towards the task when it picks this up
           bell();
+          setAlert(true);
           toSummary(false);
         } else {
           if (cur.longBreak) doc.sessionsInSet = 0;
           cur.phase = "READY";
           bell();
+          setAlert(true);
           writeDoc();
         }
       } else {
@@ -452,6 +455,21 @@ function unlockAudio() {
 document.addEventListener("pointerdown", unlockAudio);
 document.addEventListener("keydown", unlockAudio);
 
+// ---------- Finished glow ----------
+// A slow pulse (never a flash) that stays until you interact with the page, so a finished
+// session or break can't slip by unnoticed.
+function setAlert(on) {
+  document.body.classList.toggle("alerting", on);
+}
+for (const ev of ["pointerdown", "keydown"]) {
+  document.addEventListener(ev, () => { if (document.body.classList.contains("alerting")) setAlert(false); }, true);
+}
+// A start or stop from anywhere ends the glow too.
+function clearAlertIfRunning() {
+  const t = timer();
+  if (t && running(t)) setAlert(false);
+}
+
 function bell() {
   if (!audio) return;
   const o = audio.createOscillator();
@@ -513,6 +531,13 @@ function readyPrompt() {
 function render() {
   if (!doc) return;
   const t = timer();
+  clearAlertIfRunning();
+  // Finished on the phone while this page was open: glow here too.
+  if (t && t.phase === "SUMMARY" && !t.stoppedEarly && t.endedAt && t.endedAt !== lastGlowFor &&
+      Date.now() - t.endedAt < 10 * 60_000) {
+    lastGlowFor = t.endedAt;
+    setAlert(true);
+  }
   const phase = t ? t.phase : "READY";
   const task = t ? (doc.task || { id: 0, title: t.label || "Focus session" }) : chosenWork().task;
   const mode = t ? t.mode : pickedMode;
